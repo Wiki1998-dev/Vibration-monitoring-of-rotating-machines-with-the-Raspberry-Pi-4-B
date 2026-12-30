@@ -1,0 +1,39 @@
+[Unit]
+Description=Machine condition monitor
+Documentation=file:///usr/share/doc/mcmd/
+After=network.target
+# DeviceAllow below works only if the kernel knows IIO devices at this moment.
+Wants=modprobe@industrialio.service
+After=modprobe@industrialio.service
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/mcmd
+Restart=always
+RestartSec=2
+WatchdogSec=20
+
+# The service needs the sensor and the network, nothing else.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+DevicePolicy=closed
+DeviceAllow=char-iio r
+
+[Install]
+WantedBy=multi-user.target

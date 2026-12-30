@@ -1,0 +1,36 @@
+.\" SPDX-License-Identifier: MIT
+.TH MCMD 8 "29 December 2026" "machine-condition-monitor 1.0" "System administration"
+.SH NAME
+mcmd \- monitor the vibration of a rotating machine
+.SH SYNOPSIS
+.B mcmd
+.RB [ \-c
+.IR config ]
+.RB [ \-r
+.IR recording ]
+.SH DESCRIPTION
+.B mcmd
+reads the vibration sensor IIS3DWB, calculates the severity (RMS velocity from
+10 to 1000 Hz) and the condition of the bearing every 1.2 seconds, and writes
+the results and alarms to the standard output. If a broker is configured, it
+also sends them over MQTT. Normally it is started by systemd.
+.SH OPTIONS
+.TP
+.BI \-c " config"
+Configuration file, by default
+.IR /etc/mcmd.conf .
+.TP
+.BI \-r " recording"
+Evaluate a file with the data of the IIO device instead of the sensor. All axes
+and the time stamp must have been enabled, with the range of 16 g.
+.SH EXIT STATUS
+0 after a normal end, 1 for an error in the configuration, 2 for a wrong option.
+.SH FILES
+.TP
+.I /etc/mcmd.conf
+Settings of the machine, the bearing and MQTT, with explanations.
+.SH SEE ALSO
+.BR journalctl (1),
+.BR mosquitto_sub (1)
+.SH AUTHOR
+Syed Waqar Ul Haq
