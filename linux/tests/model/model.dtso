@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Adds the model of the sensor to the device tree of any machine. */
+/dts-v1/;
+/plugin/;
+
+&{/} {
+	model: sensor-model {
+		compatible = "mcm,iis3dwb-model";
+		#address-cells = <1>;
+		#size-cells = <0>;
+		interrupt-controller;
+		#interrupt-cells = <2>;
+
+		accelerometer@0 {
+			compatible = "st,iis3dwb";
+			reg = <0>;
+			spi-max-frequency = <10000000>;
+			spi-cpol;
+			spi-cpha;
+			interrupt-parent = <&model>;
+			interrupts = <0 4>;
+		};
+	};
+};
