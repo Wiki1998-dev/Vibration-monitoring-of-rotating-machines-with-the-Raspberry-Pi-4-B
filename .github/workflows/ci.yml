@@ -1,0 +1,105 @@
+name: Tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+env:
+  # Branch rpi-6.18.y of the Raspberry Pi kernel
+  KERNEL: ba32401d1a428be5a16e4900d03ec8334f8e5a42
+
+jobs:
+  service:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config libmosquitto-dev mosquitto mosquitto-clients
+      - run: |
+          cmake -S service -B build/service -G Ninja -DSANITIZE=ON
+          cmake --build build/service
+          ctest --test-dir build/service --output-on-failure
+
+  driver:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross \
+            flex bison bc libssl-dev cpio qemu-system-arm device-tree-compiler sparse cmake libfdt-dev
+      - run: make -C linux/tests/clock test
+      - name: Kernel sources
+        run: |
+          git init -q "$RUNNER_TEMP/linux" && cd "$RUNNER_TEMP/linux"
+          git fetch -q --depth 1 https://github.com/raspberrypi/linux "$KERNEL" && git checkout -q FETCH_HEAD
+      - name: Style
+        run: |
+          "$RUNNER_TEMP/linux/scripts/checkpatch.pl" --no-tree --strict --terse -f \
+            linux/driver/iis3dwb.c linux/driver/sample_clock.h linux/tests/model/iis3dwb_model.c
+      - name: Device tree binding
+        run: |
+          pip install --break-system-packages dtschema
+          cp linux/bindings/st,iis3dwb.yaml "$RUNNER_TEMP/linux/Documentation/devicetree/bindings/iio/accel/"
+          make -C "$RUNNER_TEMP/linux" ARCH=arm64 O="$PWD/build/pi" bcm2711_defconfig
+          make -C "$RUNNER_TEMP/linux" ARCH=arm64 O="$PWD/build/pi" dt_binding_check DT_SCHEMA_FILES=st,iis3dwb.yaml
+      - name: Overlay on the device tree of the Raspberry Pi 4 B
+        run: |
+          make -C "$RUNNER_TEMP/linux" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- O="$PWD/build/pi" broadcom/bcm2711-rpi-4-b.dtb
+          git clone -q --depth 1 https://github.com/raspberrypi/utils "$RUNNER_TEMP/utils"
+          cmake -S "$RUNNER_TEMP/utils/dtmerge" -B build/dtmerge && make -C build/dtmerge
+          DTB=build/pi/arch/arm64/boot/dts/broadcom/bcm2711-rpi-4-b.dtb DTMERGE=build/dtmerge/dtmerge \
+            linux/tests/overlay/run.sh
+      - uses: actions/cache@v4
+        id: kernel
+        with:
+          path: build/kernel
+          key: kernel-${{ env.KERNEL }}-${{ hashFiles('linux/tests/kernel.config') }}
+      - name: Build the test kernel
+        if: steps.kernel.outputs.cache-hit != 'true'
+        run: linux/tests/build-kernel.sh "$RUNNER_TEMP/linux" build/kernel
+      - name: Static analysis
+        run: |
+          make -C build/kernel M="$PWD/linux/driver" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- W=1 C=2 modules 2>&1 | tee check.log
+          ! grep -E "warning|error" check.log
+      - name: Driver and service in QEMU
+        run: KERNEL_BUILD="$PWD/build/kernel" linux/tests/run.sh
+
+  # Debian packages, built and installed with the original kernel of Raspberry Pi OS
+  packages:
+    runs-on: ubuntu-24.04-arm
+    container: debian:trixie
+    env:
+      KEYRING: raspberrypi-archive-keyring_2025.1+rpt1_all.deb
+      KEYRING_SHA256: 2e727149d7acb8cc7f604e66d0049161039c8aa1eaf1175e54f9e69d963d60e4
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Package source of Raspberry Pi
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git
+          curl -fsSLO "https://archive.raspberrypi.com/debian/pool/main/r/raspberrypi-archive-keyring/$KEYRING"
+          echo "$KEYRING_SHA256  $KEYRING" | sha256sum -c
+          dpkg -i "$KEYRING"
+          echo "deb [signed-by=/usr/share/keyrings/raspberrypi-archive-keyring.pgp] https://archive.raspberrypi.com/debian trixie main" \
+            > /etc/apt/sources.list.d/raspi.list
+          apt-get update
+      - uses: actions/checkout@v4
+      - name: Build the packages
+        run: |
+          apt-get install -y --no-install-recommends build-essential
+          apt-get build-dep -y --no-install-recommends ./
+          dpkg-buildpackage -us -uc -b
+      - name: Install them
+        run: |
+          mkdir -p /boot/firmware/overlays
+          apt-get install -y --no-install-recommends linux-image-rpi-v8 linux-headers-rpi-v8 \
+            systemd-sysv udev procps mosquitto mosquitto-clients ../iis3dwb-dkms_*.deb ../mcmd_*_arm64.deb
+          dkms status | grep installed
+          test -f /boot/firmware/overlays/mcm.dtbo
+      - name: Start the system with its original kernel
+        run: |
+          apt-get install -y --no-install-recommends qemu-system-arm device-tree-compiler cpio rsync
+          linux/tests/system/run.sh
