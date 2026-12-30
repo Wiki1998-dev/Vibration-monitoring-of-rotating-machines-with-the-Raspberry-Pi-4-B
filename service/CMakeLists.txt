@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.20)
+project(mcmd C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_EXTENSIONS ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+option(SANITIZE "Address and undefined-behaviour sanitizer" OFF)
+
+add_compile_options(-Wall -Wextra -Wshadow -Wstrict-prototypes -Wformat=2)
+if(SANITIZE)
+  add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -g)
+  add_link_options(-fsanitize=address,undefined)
+endif()
+
+add_library(condition STATIC src/alarm.c src/analysis.c src/config.c src/dsp.c)
+target_include_directories(condition PUBLIC src)
+target_link_libraries(condition PUBLIC m)
+
+include(CTest)
+if(BUILD_TESTING)
+  add_executable(test_analysis tests/test_analysis.c)
+  target_link_libraries(test_analysis PRIVATE condition)
+  add_test(NAME analysis COMMAND test_analysis)
+endif()
