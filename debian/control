@@ -1,0 +1,35 @@
+Source: machine-condition-monitor
+Section: misc
+Priority: optional
+Maintainer: Syed Waqar Ul Haq <s.wiki1998@gmail.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ dh-sequence-dkms,
+ cmake,
+ device-tree-compiler,
+ libmosquitto-dev,
+ mosquitto <!nocheck>,
+ mosquitto-clients <!nocheck>,
+ pkgconf,
+ python3 <!nocheck>
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+
+Package: iis3dwb-dkms
+Architecture: all
+Depends: ${misc:Depends}
+Recommends: linux-headers-rpi-v8
+Description: driver for the vibration sensor IIS3DWB (DKMS)
+ Linux IIO driver for the ST IIS3DWB, an accelerometer with three axes that
+ samples at 26.7 kHz. DKMS builds it for every installed kernel.
+ .
+ Contains the device tree overlay "mcm" for the Raspberry Pi 4 B.
+
+Package: mcmd
+Architecture: any
+Depends: ${misc:Depends}, ${shlibs:Depends}, ca-certificates
+Recommends: iis3dwb-dkms
+Description: condition monitor for rotating machines
+ Service that evaluates the vibration of a machine: severity as RMS velocity
+ from 10 to 1000 Hz, damage of the bearing from the envelope spectrum. Reports
+ results and alarms over MQTT and in the system log.

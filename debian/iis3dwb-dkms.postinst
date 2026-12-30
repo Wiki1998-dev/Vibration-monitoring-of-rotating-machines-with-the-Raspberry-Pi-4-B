@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+
+# The boot partition is FAT, where dpkg cannot install files itself.
+if [ "$1" = configure ] && [ -d /boot/firmware/overlays ]; then
+	cp /usr/lib/iis3dwb-dkms/mcm.dtbo /boot/firmware/overlays/mcm.dtbo
+fi
+
+#DEBHELPER#

@@ -1,0 +1,14 @@
+#!/usr/bin/make -f
+%:
+	dh $@ --buildsystem=cmake --sourcedirectory=service
+
+execute_after_dh_auto_build-indep:
+	dtc -@ -I dts -O dtb -o debian/mcm.dtbo linux/overlay/mcm-overlay.dts
+
+# The service is the only thing that CMake builds.
+override_dh_auto_install-arch:
+	dh_auto_install --destdir=debian/mcmd
+override_dh_auto_install-indep:
+
+override_dh_dkms:
+	dh_dkms -V

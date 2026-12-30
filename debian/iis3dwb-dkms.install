@@ -1,0 +1,4 @@
+linux/driver/iis3dwb.c usr/src/iis3dwb-1.0/
+linux/driver/sample_clock.h usr/src/iis3dwb-1.0/
+linux/driver/Kbuild usr/src/iis3dwb-1.0/
+debian/mcm.dtbo usr/lib/iis3dwb-dkms/
