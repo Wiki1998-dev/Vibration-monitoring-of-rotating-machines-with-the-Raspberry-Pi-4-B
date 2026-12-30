@@ -1,0 +1,22 @@
+/build/
+__pycache__/
+# Out-of-tree kernel modules
+*.o
+*.ko
+*.mod
+*.mod.c
+.*.cmd
+modules.order
+Module.symvers
+.tmp_versions/
+/linux/tests/clock/test_clock
+# Debian packages
+/debian/.debhelper/
+/debian/*.debhelper*
+/debian/*.substvars
+/debian/debhelper-build-stamp
+/debian/files
+/debian/iis3dwb-dkms/
+/debian/mcmd/
+/debian/mcm.dtbo
+/obj-*/
