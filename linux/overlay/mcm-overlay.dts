@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
+/*
+ * Vibration sensor IIS3DWB on SPI0 of the Raspberry Pi 4 B
+ *
+ *   SPC   GPIO11  pin 23      CS    GPIO8   pin 24
+ *   SDI   GPIO10  pin 19      INT1  GPIO25  pin 22
+ *   SDO   GPIO9   pin 21      VDD   3.3 V   pin 17, GND  pin 20
+ *
+ * In config.txt:
+ *   dtoverlay=mcm
+ *   core_freq_fixed=1
+ *
+ * Parameters:
+ *   int_pin  GPIO of INT1 (default 25)
+ *   speed    SPI clock in Hz (default 10000000, the limit of the sensor)
+ */
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "brcm,bcm2711";
+
+	fragment@0 {
+		target = <&spidev0>;
+		__overlay__ {
+			status = "disabled";
+		};
+	};
+
+	fragment@1 {
+		target = <&gpio>;
+		__overlay__ {
+			mcm_int_pins: mcm_int_pins {
+				brcm,pins = <25>;
+				brcm,function = <0>;	/* input */
+				brcm,pull = <1>;	/* down: a loose wire is silent */
+			};
+		};
+	};
+
+	fragment@2 {
+		target = <&spi0>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			mcm_sensor: accelerometer@0 {
+				compatible = "st,iis3dwb";
+				reg = <0>;
+				spi-max-frequency = <10000000>;
+				spi-cpol;
+				spi-cpha;
+				pinctrl-names = "default";
+				pinctrl-0 = <&mcm_int_pins>;
+				interrupt-parent = <&gpio>;
+				interrupts = <25 4>;	/* active high level */
+				vdd-supply = <&vdd_3v3_reg>;
+				vddio-supply = <&vdd_3v3_reg>;
+			};
+		};
+	};
+
+	__overrides__ {
+		int_pin = <&mcm_int_pins>, "brcm,pins:0",
+			  <&mcm_sensor>, "interrupts:0";
+		speed = <&mcm_sensor>, "spi-max-frequency:0";
+	};
+};
